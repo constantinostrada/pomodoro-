@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react';
 
 const INITIAL_SECONDS = 25 * 60;
+const BREAK_SECONDS = 5 * 60;
+
+type Mode = 'work' | 'break';
 
 function formatTime(totalSeconds: number): string {
   const safe = Math.max(0, totalSeconds);
@@ -14,6 +17,8 @@ function formatTime(totalSeconds: number): string {
 export default function Home(): JSX.Element {
   const [secondsLeft, setSecondsLeft] = useState<number>(INITIAL_SECONDS);
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [mode, setMode] = useState<Mode>('work');
+  const [pomodorosCompleted, setPomodorosCompleted] = useState<number>(0);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -22,6 +27,19 @@ export default function Home(): JSX.Element {
     }, 1000);
     return () => clearInterval(id);
   }, [isRunning]);
+
+  useEffect(() => {
+    if (!isRunning) return;
+    if (secondsLeft > 0) return;
+    if (mode === 'work') {
+      setPomodorosCompleted((c) => c + 1);
+      setMode('break');
+      setSecondsLeft(BREAK_SECONDS);
+    } else {
+      setMode('work');
+      setSecondsLeft(INITIAL_SECONDS);
+    }
+  }, [secondsLeft, isRunning, mode]);
 
   const handleStart = (): void => {
     setIsRunning(true);
@@ -33,8 +51,12 @@ export default function Home(): JSX.Element {
 
   const handleReset = (): void => {
     setIsRunning(false);
+    setMode('work');
     setSecondsLeft(INITIAL_SECONDS);
+    setPomodorosCompleted(0);
   };
+
+  const modeLabel = mode === 'work' ? 'Work' : 'Break';
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-gray-950 px-4 py-10 text-gray-100">
@@ -48,6 +70,13 @@ export default function Home(): JSX.Element {
         aria-label="Timer"
         className="flex w-full max-w-md flex-col items-center gap-8"
       >
+        <p
+          data-testid="mode-label"
+          className="text-sm font-semibold uppercase tracking-[0.3em] text-gray-400"
+        >
+          {modeLabel}
+        </p>
+
         <div
           data-testid="timer-display"
           className="font-mono font-bold tabular-nums tracking-tight text-gray-100 text-center
@@ -79,6 +108,13 @@ export default function Home(): JSX.Element {
             Reset
           </button>
         </div>
+
+        <p
+          data-testid="pomodoros-completed"
+          className="text-sm text-gray-400"
+        >
+          Pomodoros: <span className="font-semibold text-gray-100">{pomodorosCompleted}</span>
+        </p>
       </section>
     </main>
   );
