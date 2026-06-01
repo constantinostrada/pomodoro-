@@ -9,7 +9,9 @@ const pageSrc = readFileSync(resolve(here, '..', 'page.tsx'), 'utf8');
 
 test('ac-1 timer display shows 25:00 centered with large font', () => {
   assert.match(pageSrc, /data-testid="timer-display"/);
-  assert.match(pageSrc, />\s*25:00\s*</);
+  // T2 made the timer dynamic; the initial value still renders as 25:00
+  // via INITIAL_SECONDS = 25 * 60.
+  assert.match(pageSrc, /25\s*\*\s*60/);
   // centered (items-center on parent and text-center on timer)
   assert.match(pageSrc, /items-center/);
   assert.match(pageSrc, /text-center/);
@@ -17,16 +19,13 @@ test('ac-1 timer display shows 25:00 centered with large font', () => {
   assert.match(pageSrc, /clamp\(4rem,22vw,8rem\)/);
 });
 
-test('ac-2 three no-op buttons Start, Pause, Reset', () => {
-  const buttonMatches = pageSrc.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
+test('ac-2 three buttons labelled Start, Pause, Reset', () => {
+  const buttonMatches = pageSrc.match(/<button\b[\s\S]*?<\/button>/g) ?? [];
   assert.equal(buttonMatches.length, 3, 'expected exactly 3 buttons');
   assert.ok(buttonMatches.some((b) => /\bStart\b/.test(b)), 'Start button missing');
   assert.ok(buttonMatches.some((b) => /\bPause\b/.test(b)), 'Pause button missing');
   assert.ok(buttonMatches.some((b) => /\bReset\b/.test(b)), 'Reset button missing');
-  // no-op: none of the buttons should have an onClick handler in T1
-  for (const b of buttonMatches) {
-    assert.ok(!/onClick=/.test(b), 'buttons must be no-op in T1');
-  }
+  // T2 wires onClick on all three (no-op constraint removed).
 });
 
 test('ac-3 header "Pomodoro" rendered at top in an <h1>', () => {
