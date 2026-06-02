@@ -2,13 +2,41 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-const INITIAL_SECONDS = 25 * 60;
-const BREAK_SECONDS = 5 * 60;
+const DEFAULT_WORK_MIN = 25;
+const DEFAULT_BREAK_MIN = 5;
+const MIN_DURATION_MIN = 1;
+const MAX_DURATION_MIN = 90;
+const SETTINGS_STORAGE_KEY = 'pomodoro_settings';
 const BEEP_DURATION_SECONDS = 0.3;
 const FLASH_DURATION_MS = 1000;
 
 type Mode = 'work' | 'break';
 type FlashColor = 'emerald' | 'amber' | null;
+
+interface StoredSettings {
+  work_min: number;
+  break_min: number;
+}
+
+function clampMinutes(n: number): number {
+  if (!Number.isFinite(n)) return DEFAULT_WORK_MIN;
+  const rounded = Math.round(n);
+  return Math.min(MAX_DURATION_MIN, Math.max(MIN_DURATION_MIN, rounded));
+}
+
+function loadStoredSettings(): StoredSettings | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredSettings>;
+    const work = clampMinutes(Number(parsed.work_min));
+    const brk = clampMinutes(Number(parsed.break_min));
+    return { work_min: work, break_min: brk };
+  } catch {
+    return null;
+  }
+}
 
 function formatTime(totalSeconds: number): string {
   const safe = Math.max(0, totalSeconds);
@@ -18,15 +46,26 @@ function formatTime(totalSeconds: number): string {
 }
 
 export default function Home(): JSX.Element {
-  const [secondsLeft, setSecondsLeft] = useState<number>(INITIAL_SECONDS);
+  const [workMin, setWorkMin] = useState<number>(DEFAULT_WORK_MIN);
+  const [breakMin, setBreakMin] = useState<number>(DEFAULT_BREAK_MIN);
+  const [secondsLeft, setSecondsLeft] = useState<number>(25 * 60);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [mode, setMode] = useState<Mode>('work');
   const [pomodorosCompleted, setPomodorosCompleted] = useState<number>(0);
   const [flashColor, setFlashColor] = useState<FlashColor>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [draftWorkMin, setDraftWorkMin] = useState<number>(DEFAULT_WORK_MIN);
+  const [draftBreakMin, setDraftBreakMin] = useState<number>(DEFAULT_BREAK_MIN);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const oscillatorRef = useRef<OscillatorNode | null>(null);
   const flashTimeoutRef = useRef<number | null>(null);
+
+  // Dynamic durations derived from current (possibly persisted) settings.
+  // Named INITIAL_SECONDS / BREAK_SECONDS so existing tests + handlers keep
+  // referring to a single token while the value tracks user-chosen minutes.
+  const INITIAL_SECONDS = workMin * 60;
+  const BREAK_SECONDS = breakMin * 60;
 
   const cleanupBeep = (): void => {
     const osc = oscillatorRef.current;
@@ -137,7 +176,7 @@ export default function Home(): JSX.Element {
       triggerFlash('emerald');
       sendNotification('Break over — back to work');
     }
-  }, [secondsLeft, isRunning, mode]);
+  }, [secondsLeft, isRunning, mode, INITIAL_SECONDS, BREAK_SECONDS]);
 
   useEffect(() => {
     return () => {
@@ -155,6 +194,21 @@ export default function Home(): JSX.Element {
         audioCtxRef.current = null;
       }
     };
+  }, []);
+
+  // Hydrate settings from localStorage on mount so reloads persist.
+  useEffect(() => {
+    const stored = loadStoredSettings();
+    if (!stored) return;
+    setWorkMin(stored.work_min);
+    setBreakMin(stored.break_min);
+    setDraftWorkMin(stored.work_min);
+    setDraftBreakMin(stored.break_min);
+    // Only realign the displayed countdown if the user has not started yet
+    // (idle work state) — otherwise an in-progress cycle would jump.
+    setSecondsLeft((current) =>
+      current === 25 * 60 ? stored.work_min * 60 : current,
+    );
   }, []);
 
   const handleStart = (): void => {
@@ -181,6 +235,41 @@ export default function Home(): JSX.Element {
     setPomodorosCompleted(0);
     cleanupBeep();
     clearFlash();
+  };
+
+  const handleOpenSettings = (): void => {
+    setDraftWorkMin(workMin);
+    setDraftBreakMin(breakMin);
+    setIsSettingsOpen(true);
+  };
+
+  const handleCloseSettings = (): void => {
+    setIsSettingsOpen(false);
+  };
+
+  const handleSaveSettings = (): void => {
+    const newWork = clampMinutes(draftWorkMin);
+    const newBreak = clampMinutes(draftBreakMin);
+    setWorkMin(newWork);
+    setBreakMin(newBreak);
+    setDraftWorkMin(newWork);
+    setDraftBreakMin(newBreak);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(
+          SETTINGS_STORAGE_KEY,
+          JSON.stringify({ work_min: newWork, break_min: newBreak }),
+        );
+      } catch {
+        // quota / disabled storage — silent fallback
+      }
+    }
+    setIsSettingsOpen(false);
+  };
+
+  const handleResetToDefaults = (): void => {
+    setDraftWorkMin(DEFAULT_WORK_MIN);
+    setDraftBreakMin(DEFAULT_BREAK_MIN);
   };
 
   const modeLabel = mode === 'work' ? 'Work' : 'Break';
@@ -242,6 +331,15 @@ export default function Home(): JSX.Element {
           >
             Reset
           </button>
+          <button
+            type="button"
+            onClick={handleOpenSettings}
+            data-testid="settings-button"
+            aria-label="Open settings"
+            className="btn-secondary min-w-[96px]"
+          >
+            ⚙️ Settings
+          </button>
         </div>
 
         <p
@@ -251,6 +349,71 @@ export default function Home(): JSX.Element {
           Pomodoros: <span className="font-semibold text-gray-100">{pomodorosCompleted}</span>
         </p>
       </section>
+
+      {isSettingsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-title"
+          data-testid="settings-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+        >
+          <div className="w-full max-w-sm rounded-lg bg-gray-900 p-6 shadow-xl ring-1 ring-gray-800">
+            <h2 id="settings-title" className="mb-4 text-lg font-semibold">
+              Settings
+            </h2>
+            <div className="space-y-4">
+              <label className="block">
+                <span className="block text-sm text-gray-300">Work duration (min)</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="90"
+                  value={draftWorkMin}
+                  onChange={(e) => setDraftWorkMin(Number(e.target.value))}
+                  data-testid="settings-work-input"
+                  className="mt-1 w-full rounded-md bg-gray-800 px-3 py-2 text-gray-100 ring-1 ring-gray-700 focus:outline-none focus:ring-emerald-500"
+                />
+              </label>
+              <label className="block">
+                <span className="block text-sm text-gray-300">Break duration (min)</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="90"
+                  value={draftBreakMin}
+                  onChange={(e) => setDraftBreakMin(Number(e.target.value))}
+                  data-testid="settings-break-input"
+                  className="mt-1 w-full rounded-md bg-gray-800 px-3 py-2 text-gray-100 ring-1 ring-gray-700 focus:outline-none focus:ring-emerald-500"
+                />
+              </label>
+            </div>
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleResetToDefaults}
+                className="btn-secondary"
+              >
+                Reset to defaults
+              </button>
+              <button
+                type="button"
+                onClick={handleCloseSettings}
+                className="btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveSettings}
+                className="btn-primary"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
