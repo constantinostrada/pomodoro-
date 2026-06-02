@@ -16,6 +16,7 @@ type FlashColor = 'emerald' | 'amber' | null;
 interface StoredSettings {
   work_min: number;
   break_min: number;
+  sound_enabled: boolean;
 }
 
 function clampMinutes(n: number): number {
@@ -32,7 +33,10 @@ function loadStoredSettings(): StoredSettings | null {
     const parsed = JSON.parse(raw) as Partial<StoredSettings>;
     const work = clampMinutes(Number(parsed.work_min));
     const brk = clampMinutes(Number(parsed.break_min));
-    return { work_min: work, break_min: brk };
+    // Backward-compat: pre-Tβ entries have no sound_enabled — default to true.
+    const sound =
+      typeof parsed.sound_enabled === 'boolean' ? parsed.sound_enabled : true;
+    return { work_min: work, break_min: brk, sound_enabled: sound };
   } catch {
     return null;
   }
@@ -53,9 +57,11 @@ export default function Home(): JSX.Element {
   const [mode, setMode] = useState<Mode>('work');
   const [pomodorosCompleted, setPomodorosCompleted] = useState<number>(0);
   const [flashColor, setFlashColor] = useState<FlashColor>(null);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [draftWorkMin, setDraftWorkMin] = useState<number>(DEFAULT_WORK_MIN);
   const [draftBreakMin, setDraftBreakMin] = useState<number>(DEFAULT_BREAK_MIN);
+  const [draftSoundEnabled, setDraftSoundEnabled] = useState<boolean>(true);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const oscillatorRef = useRef<OscillatorNode | null>(null);
@@ -166,17 +172,17 @@ export default function Home(): JSX.Element {
       setPomodorosCompleted((c) => c + 1);
       setMode('break');
       setSecondsLeft(BREAK_SECONDS);
-      playBeep();
+      if (soundEnabled) playBeep();
       triggerFlash('amber');
       sendNotification('Work done — break time');
     } else {
       setMode('work');
       setSecondsLeft(INITIAL_SECONDS);
-      playBeep();
+      if (soundEnabled) playBeep();
       triggerFlash('emerald');
       sendNotification('Break over — back to work');
     }
-  }, [secondsLeft, isRunning, mode, INITIAL_SECONDS, BREAK_SECONDS]);
+  }, [secondsLeft, isRunning, mode, INITIAL_SECONDS, BREAK_SECONDS, soundEnabled]);
 
   useEffect(() => {
     return () => {
@@ -202,8 +208,10 @@ export default function Home(): JSX.Element {
     if (!stored) return;
     setWorkMin(stored.work_min);
     setBreakMin(stored.break_min);
+    setSoundEnabled(stored.sound_enabled);
     setDraftWorkMin(stored.work_min);
     setDraftBreakMin(stored.break_min);
+    setDraftSoundEnabled(stored.sound_enabled);
     // Only realign the displayed countdown if the user has not started yet
     // (idle work state) — otherwise an in-progress cycle would jump.
     setSecondsLeft((current) =>
@@ -240,6 +248,7 @@ export default function Home(): JSX.Element {
   const handleOpenSettings = (): void => {
     setDraftWorkMin(workMin);
     setDraftBreakMin(breakMin);
+    setDraftSoundEnabled(soundEnabled);
     setIsSettingsOpen(true);
   };
 
@@ -250,15 +259,21 @@ export default function Home(): JSX.Element {
   const handleSaveSettings = (): void => {
     const newWork = clampMinutes(draftWorkMin);
     const newBreak = clampMinutes(draftBreakMin);
+    const newSound = draftSoundEnabled;
     setWorkMin(newWork);
     setBreakMin(newBreak);
+    setSoundEnabled(newSound);
     setDraftWorkMin(newWork);
     setDraftBreakMin(newBreak);
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.setItem(
           SETTINGS_STORAGE_KEY,
-          JSON.stringify({ work_min: newWork, break_min: newBreak }),
+          JSON.stringify({
+            work_min: newWork,
+            break_min: newBreak,
+            sound_enabled: newSound,
+          }),
         );
       } catch {
         // quota / disabled storage — silent fallback
@@ -270,6 +285,7 @@ export default function Home(): JSX.Element {
   const handleResetToDefaults = (): void => {
     setDraftWorkMin(DEFAULT_WORK_MIN);
     setDraftBreakMin(DEFAULT_BREAK_MIN);
+    setDraftSoundEnabled(true);
   };
 
   const modeLabel = mode === 'work' ? 'Work' : 'Break';
@@ -386,6 +402,16 @@ export default function Home(): JSX.Element {
                   data-testid="settings-break-input"
                   className="mt-1 w-full rounded-md bg-gray-800 px-3 py-2 text-gray-100 ring-1 ring-gray-700 focus:outline-none focus:ring-emerald-500"
                 />
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={draftSoundEnabled}
+                  onChange={(e) => setDraftSoundEnabled(e.target.checked)}
+                  data-testid="settings-sound-toggle"
+                  className="h-4 w-4 rounded border-gray-700 bg-gray-800 text-emerald-500 focus:ring-emerald-500"
+                />
+                <span className="text-sm text-gray-300">Sonido al terminar ciclos</span>
               </label>
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
