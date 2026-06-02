@@ -245,6 +245,16 @@ export default function Home(): JSX.Element {
     clearFlash();
   };
 
+  const handleSkip = (): void => {
+    if (mode === 'work') {
+      setMode('break');
+      setSecondsLeft(BREAK_SECONDS);
+    } else {
+      setMode('work');
+      setSecondsLeft(INITIAL_SECONDS);
+    }
+  };
+
   const handleOpenSettings = (): void => {
     setDraftWorkMin(workMin);
     setDraftBreakMin(breakMin);
@@ -350,6 +360,16 @@ export default function Home(): JSX.Element {
           >
             Reset
           </button>
+          {isRunning && (
+            <button
+              type="button"
+              onClick={handleSkip}
+              data-testid="skip-button"
+              className="btn-secondary min-w-[96px]"
+            >
+              Saltar
+            </button>
+          )}
           <button
             type="button"
             onClick={handleOpenSettings}
