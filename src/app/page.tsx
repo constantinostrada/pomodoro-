@@ -290,12 +290,15 @@ export default function Home(): JSX.Element {
 
   const modeLabel = mode === 'work' ? 'Work' : 'Break';
 
+  const modeColorClass =
+    mode === 'work' ? 'text-emerald-400' : 'text-rose-400';
+
   const flashClass =
     flashColor === 'emerald'
       ? 'animate-pulse text-emerald-400'
       : flashColor === 'amber'
         ? 'animate-pulse text-amber-400'
-        : 'text-gray-100';
+        : modeColorClass;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-gray-950 px-4 py-10 text-gray-100">
