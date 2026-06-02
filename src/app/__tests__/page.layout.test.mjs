@@ -20,8 +20,10 @@ test('ac-1 timer display shows 25:00 centered with large font', () => {
 });
 
 test('ac-2 three buttons labelled Start, Pause, Reset', () => {
+  // T5 adds a Settings ⚙️ button and modal controls; this AC just requires
+  // that the three primary control buttons remain present.
   const buttonMatches = pageSrc.match(/<button\b[\s\S]*?<\/button>/g) ?? [];
-  assert.equal(buttonMatches.length, 3, 'expected exactly 3 buttons');
+  assert.ok(buttonMatches.length >= 3, 'expected at least 3 buttons');
   assert.ok(buttonMatches.some((b) => /\bStart\b/.test(b)), 'Start button missing');
   assert.ok(buttonMatches.some((b) => /\bPause\b/.test(b)), 'Pause button missing');
   assert.ok(buttonMatches.some((b) => /\bReset\b/.test(b)), 'Reset button missing');
