@@ -269,6 +269,9 @@ export default function Home(): JSX.Element {
     setSoundEnabled(newSound);
     setDraftWorkMin(newWork);
     setDraftBreakMin(newBreak);
+    // Reflect the new duration in the main countdown immediately so the user
+    // sees their change without needing to hit Reset first.
+    setSecondsLeft(mode === 'work' ? newWork * 60 : newBreak * 60);
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.setItem(
