@@ -246,6 +246,7 @@ export default function Home(): JSX.Element {
   };
 
   const handlePlusTen = (): void => {
+    console.log('plus ten pressed');
     setSecondsLeft((s) => s + 10);
   };
 
@@ -355,7 +356,7 @@ export default function Home(): JSX.Element {
             type="button"
             onClick={handlePlusTen}
             data-testid="plus-10-button"
-            className="btn-secondary min-w-[96px]"
+            className="min-w-[96px] rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400"
           >
             +10
           </button>
