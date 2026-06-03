@@ -245,8 +245,8 @@ export default function Home(): JSX.Element {
     clearFlash();
   };
 
-  const handlePlusTwo = (): void => {
-    setSecondsLeft((s) => s + 2);
+  const handlePlusThree = (): void => {
+    setSecondsLeft((s) => s + 3);
   };
 
   const handleOpenSettings = (): void => {
@@ -353,11 +353,11 @@ export default function Home(): JSX.Element {
           </button>
           <button
             type="button"
-            onClick={handlePlusTwo}
-            data-testid="plus-2-button"
+            onClick={handlePlusThree}
+            data-testid="plus-3-button"
             className="btn-secondary min-w-[96px]"
           >
-            +2
+            +3
           </button>
           <button
             type="button"
