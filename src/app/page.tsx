@@ -245,6 +245,10 @@ export default function Home(): JSX.Element {
     clearFlash();
   };
 
+  const handlePlusTwo = (): void => {
+    setSecondsLeft((s) => s + 2);
+  };
+
   const handleOpenSettings = (): void => {
     setDraftWorkMin(workMin);
     setDraftBreakMin(breakMin);
@@ -346,6 +350,14 @@ export default function Home(): JSX.Element {
             className="btn-secondary min-w-[96px]"
           >
             Reset
+          </button>
+          <button
+            type="button"
+            onClick={handlePlusTwo}
+            data-testid="plus-2-button"
+            className="btn-secondary min-w-[96px]"
+          >
+            +2
           </button>
           <button
             type="button"
