@@ -245,6 +245,10 @@ export default function Home(): JSX.Element {
     clearFlash();
   };
 
+  const handlePlusThree = (): void => {
+    setSecondsLeft((s) => s + 3);
+  };
+
   const handleOpenSettings = (): void => {
     setDraftWorkMin(workMin);
     setDraftBreakMin(breakMin);
@@ -265,6 +269,9 @@ export default function Home(): JSX.Element {
     setSoundEnabled(newSound);
     setDraftWorkMin(newWork);
     setDraftBreakMin(newBreak);
+    // Reflect the new duration in the main countdown immediately so the user
+    // sees their change without needing to hit Reset first.
+    setSecondsLeft(mode === 'work' ? newWork * 60 : newBreak * 60);
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.setItem(
@@ -346,6 +353,14 @@ export default function Home(): JSX.Element {
             className="btn-secondary min-w-[96px]"
           >
             Reset
+          </button>
+          <button
+            type="button"
+            onClick={handlePlusThree}
+            data-testid="plus-3-button"
+            className="btn-secondary min-w-[96px]"
+          >
+            +3
           </button>
           <button
             type="button"
